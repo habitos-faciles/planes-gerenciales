@@ -3488,6 +3488,7 @@ function vParse(text,anio,hasta){
 }
 function vParseJson(obj){
   const warn=[];const arr=Array.isArray(obj)?obj:Array.isArray(obj?.rows)?obj.rows:Array.isArray(obj?.data)?obj.data:null;
+  if(obj&&!Array.isArray(obj)&&obj.periodo&&Array.isArray(obj.ventas)){const sec=obj.tipo==='aces_denominacional'?'Informe Denominacional ACES':obj.tipo==='educacion_aces'?'Informe Educación ACES':'Informe de facturación ACES';return {err:1,msg:`Este archivo no es de Facturación EIU: es del «${sec}». Súbelo más abajo, en la sección «${sec}» de esta misma ventana.`,warn,docs:[],years:[]}}
   if(!arr||!arr.length)return {err:1,msg:'El archivo no tiene filas de ventas.',warn,docs:[],years:[]};
   const by=new Map();
   for(const r of arr){
