@@ -3334,6 +3334,7 @@ function viewVentas(){
   if(!adm&&!Object.keys(REP_UNIT).some(repOK))return h+`<div class="panel empty"><strong>No tienes reportes asignados</strong>Los reportes se muestran al responsable de la unidad a la que pertenecen. Si necesitas ver alguno, pídelo al administrador.</div>`;
   if(!repOK('eiu'))return h+repViews();
   if(!M.years.length)return h+`<div id="rep-eiu" class="rep-sec"></div><div class="panel empty"><strong>Aún no hay datos de ventas</strong>${adm?'Usa “Cargar o actualizar datos” para pegar el cuadro de AASINET o subir el archivo de datos.':'El administrador todavía no carga los reportes de ventas.'}</div>`+repViews();
+  {const sig=M.years.map(x=>x+':'+M.maxMes[x]).join(',');if(vf._sig!==sig){vf._sig=sig;vf.anio=null}}/* al cargar datos nuevos se muestra el último año y el último mes con datos */
   if(!M.years.includes(vf.anio)){vf.anio=M.years[M.years.length-1];vf.corte=null}
   if(!vf.corte)vf.corte=M.maxMes[vf.anio]||12;
   if(!['Todos',...M.canales].includes(vf.canal))vf.canal='Todos';
@@ -3758,6 +3759,7 @@ function viewAces(){
   if(!d)return canManage()?`<h3 id="rep-aces" class="rep-sec" style="margin-top:6px">INFORME FACTURACIÓN ACES</h3><div class="panel empty"><strong>Aún no hay informe comercial de ACES</strong>Súbelo desde “Cargar o actualizar datos”.</div>`:'';
   const M=vModel(acesRows(),aRank);if(!M.years.length)return '';
   let h=`<h2 id="rep-aces" class="rep-sec" style="margin-top:14px">INFORME FACTURACIÓN ACES</h2><p class="vlead">Ventas de ACES por canal o familia de productos, ${M.years[0]}–${M.years[M.years.length-1]}, en soles. Fuente: ${esc(d.fuente||'Reporte de ventas por canales ACES')}.</p>`;
+  {const sig=M.years.map(x=>x+':'+M.maxMes[x]).join(',');if(af._sig!==sig){af._sig=sig;af.anio=null}}/* al cargar datos nuevos se muestra el último año y el último mes con datos */
   if(!M.years.includes(af.anio)){af.anio=M.years[M.years.length-1];af.corte=null}
   if(!af.corte)af.corte=M.maxMes[af.anio]||12;
   if(!['Todos',...M.canales].includes(af.canal))af.canal='Todos';
