@@ -1129,17 +1129,17 @@ function cliPrintList(v){const L=cliApplyCols(cliBaseList,v),D=cliColDefs(v);if(
 /* Reporte gerencial (A4 horizontal → PDF) con los registros filtrados de la vista completa y solo las columnas clave */
 function cliPrintGerencial(){const L=cliApplyCols(cliBaseList,'full'),D=cliFullDefs();if(!L.length){toast('No hay registros filtrados para el reporte.');return}
   const byK=k=>D.find(d=>d.k===k),byL=l=>D.find(d=>d.l===l),H=d=>r=>d?(d.html?d.html(r):esc(d.fv(r))):'';
-  const C=[['Trabajo',H(byK('trabajo')),14],['N.º proforma',H(byK('proforma')),5],['Canal de venta',H(byK('canal')),5.5],['Fecha de ingreso',H(byK('fechaIngreso')),5.5],['Cliente',H(byK('cliente')),8.5],['Departamento',H(byK('departamento')),6.5],['Responsable',H(byK('responsable')),6.5],
-   ['Tapa',H(byK('tapa')),7],['Hojas',H(byK('hojas')),7],['Págs.',H(byK('paginas')),3.2,1],['Encuadernación',H(byK('encuadernacion')),6.3],
+  const C=[['Trabajo',H(byK('trabajo')),13.4],['N.º proforma',H(byK('proforma')),5],['Canal de venta',H(byK('canal')),5.5],['Fecha de ingreso',H(byK('fechaIngreso')),5.5],['Cliente',H(byK('cliente')),8.5],['Departamento',H(byK('departamento')),6.5],['Responsable',H(byK('responsable')),6.5],
+   ['Tapa',H(byK('tapa')),7],['Hojas',H(byK('hojas')),7],['Págs.',H(byK('paginas')),3.8,1],['Encuadernación',H(byK('encuadernacion')),6.3],
    ['Entrega de material',r=>{const e=r.entregaConf||(r.estado==='Entregado'?'Entregado':'Pendiente');return `<b style="color:${e==='Entregado'?'#1b6e3a':'#9a5b00'}">${esc(e)}</b>${r.entregaReal?'<br>'+fdate(r.entregaReal):''}`},5.5],
-   ['Entrega vigente',H(byL('Entrega vigente')),5],['Etapas del estado',r=>`<b>${esc(r.estado||'Registrado')}</b>${H(byL('Etapas del estado'))(r)}`,9.5],['Cambios',H(byL('Cambios')),7.5]];
+   ['Fecha programada de entrega al cliente',H(byL('Entrega vigente')),6],['Clasificación',H(byK('linea')),7],['Reprogramaciones',H(byL('Reprogramaciones')),9]];
   const F=Object.entries((cliF.cf||{}).full||{}).filter(([,q])=>q&&q.trim()).map(([k,q])=>`${(D.find(d=>d.k===k)||{}).l||k}: «${q}»`);
   const top=[filterUnit==='ALL'?'Toda la organización':(U[fUnit()]?.n||''),cliAseLbl(S.clientes),cliRangoTxt(),cliF.estado?'Estado: '+cliF.estado:'',cliF.prod?'Producto: '+cliF.prod:'',cliF.can?'Canal: '+cliF.can:'',cliF.lin?'Clasificación: '+cliF.lin:'',cliF.q?'Búsqueda: «'+cliF.q+'»':'',...F].filter(Boolean);
-  const ent=L.filter(r=>(r.entregaConf||'')==='Entregado'||r.estado==='Entregado').length,camb=L.reduce((a,r)=>a+(r.cambios||[]).filter(x=>!x.entregado).length,0),
+  const ent=L.filter(r=>(r.entregaConf||'')==='Entregado'||r.estado==='Entregado').length,repr=L.filter(r=>(r.reprog||[]).some(x=>x.fecha)).length,
     venc=L.filter(r=>{const f=cliFechaVig(r);return f&&f<today()&&!((r.entregaConf||'')==='Entregado'||r.estado==='Entregado')}).length;
   const est={};L.forEach(r=>{const e=r.estado||'Registrado';est[e]=(est[e]||0)+1});
   const kp=(l,v)=>`<div class="gk"><span>${l}</span><b>${v}</b></div>`;
-  const body=`<div class="gks">${kp('Pedidos',L.length)}${kp('Material entregado',ent)}${kp('Pendientes de entrega',L.length-ent)}${kp('Con entrega vencida',venc)}${kp('Cambios sin atender',camb)}<div class="gk ge"><span>Por estado</span><b style="font-size:8pt">${Object.entries(est).sort((a,b)=>b[1]-a[1]).map(([e,n0])=>esc(e)+' '+n0).join(' · ')}</b></div></div>
+  const body=`<div class="gks">${kp('Pedidos',L.length)}${kp('Material entregado',ent)}${kp('Pendientes de entrega',L.length-ent)}${kp('Con entrega vencida',venc)}${kp('Reprogramados',repr)}<div class="gk ge"><span>Por estado</span><b style="font-size:8pt">${Object.entries(est).sort((a,b)=>b[1]-a[1]).map(([e,n0])=>esc(e)+' '+n0).join(' · ')}</b></div></div>
    <table><colgroup><col style="width:2.5%">${C.map(c=>`<col style="width:${c[2]}%">`).join('')}</colgroup><thead><tr><th>N.º</th>${C.map(c=>`<th class="${c[3]?'num':''}">${c[0]}</th>`).join('')}</tr></thead>
    <tbody>${L.map((r,i)=>`<tr><td>${i+1}</td>${C.map(c=>`<td class="${c[3]?'num':''}">${c[1](r)||''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   document.getElementById('plPrintBox')?.remove();document.getElementById('plPrintCss')?.remove();
