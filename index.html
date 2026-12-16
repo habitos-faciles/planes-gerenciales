@@ -1000,6 +1000,11 @@ function cliKeyUnit(k,all){if(!k||k==='none')return '';const nm=k.slice(2);const
   const m=new Map();(all||[]).filter(r=>r.unidad&&cliAsesorKeys(r).includes(k)).forEach(r=>m.set(r.unidad,(m.get(r.unidad)||0)+1));return [...m].sort((a,b)=>b[1]-a[1])[0]?.[0]||''}
 function cliAseMatch(r,all){if(!cliF.asesor)return true;if(cliF.aseScope==='area'){const u=cliKeyUnit(cliF.asesor,all);if(u)return !!r.unidad&&desc(u).includes(r.unidad)}return cliAsesorKeys(r).includes(cliF.asesor)}
 function cliAseLbl(all){if(!cliF.asesor)return '';const u=cliF.aseScope==='area'?cliKeyUnit(cliF.asesor,all):'';return u?'Área de '+cliKeyLabel(cliF.asesor)+': '+(U[u]?.n||u):'Asesor: '+cliKeyLabel(cliF.asesor)}
+/* Usuarios y personal activos de las unidades que trabajan en Ventas EIU: aparecen en «Todos los asesores» aunque aún no tengan pedidos */
+function cliUsrAse(){const uni=new Set(S.clientes.map(r=>r.unidad).filter(Boolean)),vis=filterUnit!=='ALL'?desc(fUnit()):(myScopeUnits()||Object.keys(U));
+  const jv=U.JV?desc('JV'):[];/* toda la Jefatura de Ventas aparece siempre */
+  const ok=x=>x&&(jv.includes(x)||(uni.has(x)&&vis.includes(x)));
+  return [...(typeof USR!=='undefined'?USR:[]).filter(u=>u.activo!==false&&ok(u.unidad)).map(u=>({creadoPor:u.id})),...(RAW.personal||[]).filter(p=>p.estado!=='Cesado'&&ok(p.unidad)).map(p=>({asesor:p.id}))]}
 function cliAsesorOpts(all){const m=new Map();all.forEach(r=>cliAsesorKeys(r).forEach(k=>{if(!m.has(k))m.set(k,cliKeyLabel(k))}));
   return [...m].sort((a,b)=>a[0]==='none'?1:b[0]==='none'?-1:a[1].localeCompare(b[1]))}
 function scopeClientes(ac){
@@ -1033,7 +1038,7 @@ function viewClientes(){
   const pend=sums.reduce((s,x)=>s+x.pend,0),venc=sums.reduce((s,x)=>s+x.venc,0);
   const ds=all.flatMap(r=>(r.reqs||[]).filter(x=>x.entregado&&x.solicitado).map(x=>dDiff(x.solicitado,x.entregado)));
   let h=`<div class="bar"><div class="left"><h2>Ventas EIU</h2>${unitFilterSel()}</div><div class="right"><input class="search" id="cliQ" placeholder="Buscar código, proforma, JOB, cliente, RUC…" value="${esc(cliF.q)}">
-   <select id="cliAse" aria-label="Asesor comercial"><option value="">Todos los asesores / registradores</option>${cliAsesorOpts(all.concat((S.cliAct||[]).map(a=>({asesor:a.responsable,asesorTxt:a.responsableTxt,creadoPor:a.creadoPor})).filter(a=>a.asesor||a.asesorTxt||a.creadoPor))).map(([k,l])=>`<option value="${esc(k)}" ${k===cliF.asesor?'selected':''}>${esc(l)}</option>`).join('')}</select>
+   <select id="cliAse" aria-label="Asesor comercial"><option value="">Todos los asesores / registradores</option>${cliAsesorOpts(all.concat((S.cliAct||[]).map(a=>({asesor:a.responsable,asesorTxt:a.responsableTxt,creadoPor:a.creadoPor})).filter(a=>a.asesor||a.asesorTxt||a.creadoPor),cliUsrAse())).map(([k,l])=>`<option value="${esc(k)}" ${k===cliF.asesor?'selected':''}>${esc(l)}</option>`).join('')}</select>
    <select id="cliProd" aria-label="Tipo de producto"><option value="">Todos los productos</option>${[...new Set([...CLI_PRODUCTOS,...all.map(r=>r.producto).filter(Boolean)])].map(p=>`<option ${p===cliF.prod?'selected':''}>${esc(p)}</option>`).join('')}</select>
    <select id="cliCan" aria-label="Canal de venta"><option value="">Todos los canales</option>${CLI_CANALES.map(x=>`<option ${x===cliF.can?'selected':''}>${esc(x)}</option>`).join('')}</select>
    <select id="cliLin" aria-label="Clasificación del trabajo"><option value="">Todas las clasificaciones</option>${CLI_LINEAS.map(x=>`<option ${x===cliF.lin?'selected':''}>${esc(x)}</option>`).join('')}</select>    <select id="cliEst" aria-label="Estado"><option value="">Todos los estados</option>${CLI_EST.map(e=>`<option ${e===cliF.estado?'selected':''}>${e}</option>`).join('')}</select>
