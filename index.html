@@ -607,11 +607,11 @@ async function loadUsers(){
 }
 
 /* ===== Navegación ===== */
-const TABS=[['dash','Dashboard'],['ventas','Reportes'],['org','Unidades'],['cal','Calendario'],['req','Requerimientos'],['clientes','Ventas EIU'],['prod','Costos y Producción'],['cot','Cotizaciones'],['gv','Gestión de Ventas'],...COLS.map(c=>[c,SCH[c].t])];
+const TABS=[['dash','Dashboard'],['ventas','Reportes'],['org','Unidades'],['cal','Calendario'],['req','Requerimientos'],['clientes','Ventas EIU'],['prod','Costos y Producción'],['cot','Cotizaciones'],['gv','Gestión de Ventas'],['uni','Gestión Universidades'],...COLS.map(c=>[c,SCH[c].t])];
 let tab='dash',filterUnit='ALL',q='';
 try{const h=location.hash.slice(1);if(TABS.some(t=>t[0]===h))tab=h}catch(e){}
 function tabsList(){const T=TABS.filter(t=>t[0]!=='gv'||(typeof gvAccess==='function'&&gvAccess()!=='none'));return canManage()&&mode==='db'?[...T,['users','Usuarios']]:T}
-const NAV_TOP=['dash','cal'],NAV_DEP=['clientes','cot','prod','gv'];let navOpen='';
+const NAV_TOP=['dash','cal'],NAV_DEP=['clientes','cot','prod','gv','uni'];let navOpen='';
 function renderTabs(){const T=tabsList(),btn=([k,l])=>`<button role="tab" aria-selected="${k===tab}" data-tab="${k}">${l}${SCH[k]?`<span class="n">${S[k].length}</span>`:''}</button>`;
   const top=NAV_TOP.map(k=>T.find(t=>t[0]===k)).filter(Boolean),dep=NAV_DEP.map(k=>T.find(t=>t[0]===k)).filter(Boolean),adm=T.filter(t=>!NAV_TOP.includes(t[0])&&!NAV_DEP.includes(t[0]));
   const grp=(id,l,L)=>{if(!L.length)return '';const act=L.find(t=>t[0]===tab),open=navOpen===id;return `<div class="navg${open?' open':''}"><button type="button" class="navg-b" data-navg="${id}" aria-expanded="${open}" aria-haspopup="true" aria-selected="${!!act}">${l}${act?`<span class="navg-cur">· ${esc(act[1])}</span>`:''}<span class="navg-c" aria-hidden="true">▾</span></button><div class="navg-m" role="menu" ${open?'':'hidden'}>${L.map(btn).join('')}</div></div>`};
@@ -650,6 +650,7 @@ function render(){
   else if(tab==='prod')v.innerHTML=viewProdMod();
   else if(tab==='cot')v.innerHTML=viewCot();
   else if(tab==='gv')v.innerHTML=viewGV();
+  else if(tab==='uni')v.innerHTML=viewUni();
   else if(tab==='users')v.innerHTML=viewUsers();
   else v.innerHTML=viewList(tab);
   bindView();
@@ -1194,14 +1195,16 @@ function cliDistRows(){const ro=cliEd.ro?'disabled':'',L=cliEd.r.dist||[];if(!L.
    ${cliEd.ro?'<span></span>':`<button type="button" class="btn small danger" data-dsdel="${i}" title="Quitar">✕</button>`}
    <label style="grid-column:1/5">Dirección a donde irá<input data-ds="${i}:direccion" value="${esc(x.direccion||'')}" ${ro}></label><label style="grid-column:5/7">Agencia<input data-ds="${i}:agencia" value="${esc(x.agencia||'')}" ${ro}></label>
    <div class="note" style="grid-column:1/-1">Subtotal: ${m2((+x.cantidad||0)*(+x.precio||0))}</div></div>`).join('')+`<div class="note" style="padding-top:6px"><b>Total distribuido:</b> ${qt.toLocaleString('es-PE')} unidades · ${m2(tot)}</div><datalist id="cliCampoLst">${[...new Set((S.clientes||RAW.clientes||[]).flatMap(c=>(c.dist||[]).map(d=>d.campo)).concat(L.map(d=>d.campo)).filter(Boolean))].sort().map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`}
-function openCli(id){
+function openCli(id,opt){opt=opt||{};
   const r=id?{...byId('clientes',id)}:{tipoDoc:'Orden',fechaIngreso:today(),horaIngreso:new Date().toTimeString().slice(0,5),estado:'Registrado',unidad:filterUnit!=='ALL'?fUnit():((myScopeUnits()||[])[0]||''),reqs:CLI_REQ_DEF.map(t=>({tipo:t,detalle:'',solicitado:'',limite:'',entregado:''}))};
   r.reqs=(r.reqs||[]).map(x=>({...x}));r.cambios=(r.cambios||[]).map(x=>({...x}));r.dist=(r.dist||[]).map(x=>({...x}));r.procesos=(r.procesos||[]).map(x=>({...x}));r.reprog=(r.reprog||[]).map(x=>({...x}));if(!r.procesos.length&&id&&r.estado&&r.estado!=='Registrado')r.procesos=[{etapa:r.estado,inicio:'',fin:'',obs:''}];if(!id)r.procesos=[{etapa:'Registrado',entrega:today(),inicio:today(),fin:'',obs:''}];
+  if(opt.uni&&!r.uni)r.uni={docs:UNI_DOCS.map(t=>({tipo:t,estado:'Pendiente',fecha:'',archivo:null,obs:''})),fPedido:'',fMail:'',fFact:'',nFact:'',factura:null,fResp:'',fAsana:''};if(opt.uni&&!id&&!r.canal)r.canal='Universidades';
+  if(r.uni)r.uni={...r.uni,docs:(r.uni.docs||[]).map(x=>({...x}))};
   cliEd={id,r,ro:!canEditCli(id?r:null)};const ro=cliEd.ro?'disabled':'';
   let dl=$('#cliDlg');if(!dl){dl=document.createElement('dialog');dl.id='cliDlg';dl.style.width='min(980px,calc(100vw - 24px))';document.body.appendChild(dl)}
   const F=(k,l,type='text',extra='')=>`<label ${extra}>${l}<input name="${k}" type="${type}" value="${esc(r[k]??'')}" ${type==='number'?'step="any"':''} ${ro}></label>`;
   const sec=t=>`<div style="grid-column:1/-1;font:600 .78rem var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);border-bottom:1px solid var(--rule);padding-top:6px">${t}</div>`;
-  dl.innerHTML=`<form id="cliFrm" method="dialog" novalidate><div class="hd"><h2>${id?(cliEd.ro?'Ver':'Editar'):'Nuevo'} cliente / pedido ${r.codigo?`<span class="pill info" style="font:600 .8rem var(--mono);vertical-align:middle">${esc(r.codigo)}</span>`:'<span class="pill" style="font-size:.75rem;vertical-align:middle">El código se genera al guardar</span>'}</h2><div class="note">Proforma</div></div>
+  dl.innerHTML=`<form id="cliFrm" method="dialog" novalidate><div class="hd"><h2>${r.uni?'Gestión Universidades · ':''}${id?(cliEd.ro?'Ver':'Editar'):'Nuevo'} cliente / pedido ${r.codigo?`<span class="pill info" style="font:600 .8rem var(--mono);vertical-align:middle">${esc(r.codigo)}</span>`:'<span class="pill" style="font-size:.75rem;vertical-align:middle">El código se genera al guardar</span>'}</h2><div class="note">Proforma</div></div>
   <div class="bd" style="grid-template-columns:repeat(4,minmax(0,1fr))">
    ${sec('Proforma')}
    <label style="grid-column:span 2">Tipo${cliRadio('tipoDoc',CLI_TIPOS,r.tipoDoc,ro)}</label>
@@ -1221,6 +1224,7 @@ function openCli(id){
    <label>Diseño${cliRadio('diseno',['Nuevo','Modificar'],r.diseno,ro)}</label><label>Corrección${cliRadio('correccion',['Sí','No'],r.correccion,ro)}</label>
    <label>Preprensa${cliRadio('preprensa',['Sí','No'],r.preprensa,ro)}</label><label>Servicio de${cliRadio('servicio',['Impresión','Reimpresión'],r.servicio,ro)}</label>
    ${cliEd.ro?(id?'<div style="grid-column:1/-1;display:flex;justify-content:flex-end"><button type="button" class="btn small" id="cliPrIni">🖨 Imprimir registro inicial (proforma a preprensa)</button></div>':''):'<div style="grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;padding:4px 0;border-bottom:1px dashed var(--rule)"><span class="note" style="margin-right:auto;align-self:center">Puedes guardar aquí el registro inicial y completar las demás secciones después.<b class="cliMsg" hidden style="display:block;color:var(--bad)"></b></span><button type="submit" class="btn small" data-pdf="ini">🖨 Guardar e imprimir registro inicial</button></div>'}
+   ${r.uni?sec('Gestión documentaria · Universidades')+uniFormHtml(r,ro):''}
    ${sec('Entrega de requerimientos del cliente para la elaboración')}
    <div style="grid-column:1/-1"><div class="note">Registra cuándo se solicitó cada requerimiento al cliente y cuándo lo entregó: el sistema calcula el rango y los días. La fecha límite es opcional y sirve para marcar los vencidos.</div><div id="cliReqs">${cliReqRows()}</div>${cliEd.ro?'':'<button type="button" class="btn small" id="cliReqAdd" style="margin-top:8px">+ Agregar requerimiento</button>'}</div>
    ${sec('Trabajo y entrega')}
@@ -1247,13 +1251,74 @@ function openCli(id){
   <div class="ft"><div><b class="cliMsg" hidden style="display:block;color:var(--bad);margin-bottom:6px"></b>${id&&!cliEd.ro?'<button type="button" class="btn danger" id="cliDel">Eliminar</button>':''} ${id?'<button type="button" class="btn" id="cliPr">🖨 Imprimir ficha completa</button>':''}</div><div style="display:flex;gap:10px"><button type="button" class="btn" id="cliCancel">${cliEd.ro?'Cerrar':'Cancelar'}</button>${cliEd.ro?'':'<button type="submit" class="btn" data-pdf="full" title="Guarda la ficha y abre el reporte completo para imprimir o guardar como PDF">🖨 Guardar e imprimir ficha completa</button><button type="submit" class="btn primary">Guardar</button>'}</div></div></form>`;
   bindCliDlg();dl.showModal();
 }
+/* ===== Gestión Universidades: gestión documentaria sobre el pedido de Ventas EIU ===== */
+const UNI_DOCS=['Ficha RUC','SUNARP · Representante legal','Constancia de RNP','Documentación de contratación con el Estado','Fichas técnicas'];
+const UNI_EST=['Pendiente','Recibido','No aplica'];
+let uniF={q:'',est:''};
+function uniDocSum(u){const D=(u&&u.docs)||[],ap=D.filter(d=>d.estado!=='No aplica');return {tot:ap.length,ok:ap.filter(d=>d.estado==='Recibido').length}}
+function uniFile(f,act){return f&&f.path?`<a href="#" data-evopen="${esc(f.path)}" title="Abrir archivo">📎 ${esc(f.name||'archivo')}</a>${act?` <button type="button" class="btn small" data-${act} title="Quitar archivo">✕</button>`:''}`:''}
+function uniDocRows(ro){const D=cliEd.r.uni.docs;return `<table class="mini" style="width:100%"><thead><tr><th>Documento</th><th>Estado</th><th>Fecha</th><th>Archivo</th><th>Observación</th>${ro?'':'<th></th>'}</tr></thead><tbody>${D.map((d,i)=>`<tr>
+   <td>${UNI_DOCS.includes(d.tipo)?`<b>${esc(d.tipo)}</b>`:`<input data-ud="${i}:tipo" value="${esc(d.tipo)}" placeholder="Otro documento" ${ro?'disabled':''}>`}</td>
+   <td><select data-ud="${i}:estado" ${ro?'disabled':''} style="color:${d.estado==='Recibido'?'var(--ok)':d.estado==='No aplica'?'var(--muted)':'var(--warn)'}">${UNI_EST.map(o=>`<option ${o===d.estado?'selected':''}>${o}</option>`).join('')}</select></td>
+   <td><input type="date" data-ud="${i}:fecha" value="${esc(d.fecha||'')}" ${ro?'disabled':''}></td>
+   <td>${d.archivo?uniFile(d.archivo,ro?'':`udfdel="${i}"`):(ro?'—':`<label class="btn small" style="cursor:pointer">Adjuntar<input type="file" data-udfile="${i}" hidden accept=".pdf,image/*"></label>`)}</td>
+   <td><input data-ud="${i}:obs" value="${esc(d.obs||'')}" ${ro?'disabled':''}></td>${ro?'':`<td>${UNI_DOCS.includes(d.tipo)?'':`<button type="button" class="btn small" data-uddel="${i}" title="Quitar">✕</button>`}</td>`}</tr>`).join('')}</tbody></table>`}
+function uniFormHtml(r,ro){const u=r.uni,s0=uniDocSum(u),D=(k,l)=>`<label>${l}<input type="date" name="uni_${k}" value="${esc(u[k]||'')}" ${ro}></label>`;
+  return `<div style="grid-column:1/-1"><div class="note" style="font-weight:600;color:var(--ink-2)">Requerimientos de la institución <span id="uniDocSum" class="pill ${s0.ok===s0.tot&&s0.tot?'ok':'warn'}">${s0.ok} de ${s0.tot} recibidos</span></div><div class="note">Marca cada documento como recibido, con su fecha, y adjunta el archivo (PDF o imagen). Usa «+ Agregar otro documento» para requisitos adicionales.</div>
+   <div id="uniDocs" style="overflow-x:auto">${uniDocRows(ro)}</div>${ro?'':'<button type="button" class="btn small" id="uniDocAdd" style="margin-top:8px">+ Agregar otro documento</button>'}</div>
+   ${D('fPedido','Fecha de pedido')}${D('fMail','Fecha de envío de mail')}${D('fFact','Fecha de facturación')}<label>N.º de factura<input name="uni_nFact" value="${esc(u.nFact||'')}" ${ro}></label>
+   <div style="grid-column:span 2"><span style="display:block;font:500 .82rem var(--body);color:var(--ink-2);margin-bottom:4px">Factura adjunta</span><div id="uniFact">${u.factura?uniFile(u.factura,ro?'':'uffdel'):(ro?'<span class="note">Sin factura adjunta</span>':'<label class="btn small" style="cursor:pointer">📎 Adjuntar factura (PDF o imagen)<input type="file" id="uniFactIn" hidden accept=".pdf,image/*"></label>')}</div></div>
+   ${D('fResp','Fecha de respuesta del pedido')}${D('fAsana','Fecha de registro en ASANA')}`}
+async function uniUpload(file){if(mode!=='db')throw new Error('Los archivos se guardan solo con la base de datos en la nube.');if(file.size>20*1048576)throw new Error('El archivo pesa más de 20 MB.');const r=await webAssets.upload(file,{type:file.type});return {path:r.id,name:file.name}}
+function bindUniForm(){if(!cliEd.r.uni)return;const ro=cliEd.ro;
+  const re=()=>{$('#uniDocs').innerHTML=uniDocRows(ro);const s0=uniDocSum(cliEd.r.uni),p=$('#uniDocSum');if(p){p.textContent=`${s0.ok} de ${s0.tot} recibidos`;p.className='pill '+(s0.ok===s0.tot&&s0.tot?'ok':'warn')}bindUniForm()};
+  const reF=()=>{const u=cliEd.r.uni;$('#uniFact').innerHTML=u.factura?uniFile(u.factura,ro?'':'uffdel'):(ro?'<span class="note">Sin factura adjunta</span>':'<label class="btn small" style="cursor:pointer">📎 Adjuntar factura (PDF o imagen)<input type="file" id="uniFactIn" hidden accept=".pdf,image/*"></label>');bindUniForm()};
+  document.querySelectorAll('#cliFrm [data-evopen]').forEach(a=>a.onclick=e=>{e.preventDefault();openEvidence(a.dataset.evopen)});
+  if(ro)return;
+  document.querySelectorAll('[data-ud]').forEach(el=>el.onchange=()=>{const [i,k]=el.dataset.ud.split(':'),d=cliEd.r.uni.docs[+i];d[k]=el.value;if(k==='estado'&&el.value==='Recibido'&&!d.fecha)d.fecha=today();if(k==='estado'||k==='fecha')re()});
+  document.querySelectorAll('[data-uddel]').forEach(b=>b.onclick=()=>{cliEd.r.uni.docs.splice(+b.dataset.uddel,1);re()});
+  document.querySelectorAll('[data-udfdel]').forEach(b=>b.onclick=()=>{cliEd.r.uni.docs[+b.dataset.udfdel].archivo=null;re()});
+  document.querySelectorAll('[data-udfile]').forEach(inp=>inp.onchange=async()=>{const f=inp.files[0];if(!f)return;const d=cliEd.r.uni.docs[+inp.dataset.udfile];toast('Subiendo '+f.name+'…');try{d.archivo=await uniUpload(f);if(d.estado==='Pendiente'){d.estado='Recibido';if(!d.fecha)d.fecha=today()}re();toast('Archivo adjuntado. Recuerda Guardar.')}catch(e){toast('No se pudo subir: '+(e.message||e))}});
+  const add=$('#uniDocAdd');if(add)add.onclick=()=>{cliEd.r.uni.docs.push({tipo:'',estado:'Pendiente',fecha:'',archivo:null,obs:''});re();const L=document.querySelectorAll('[data-ud$=":tipo"]');L[L.length-1]?.focus()};
+  const fi=$('#uniFactIn');if(fi)fi.onchange=async()=>{const f=fi.files[0];if(!f)return;toast('Subiendo '+f.name+'…');try{cliEd.r.uni.factura=await uniUpload(f);const ff=$('#cliFrm [name=uni_fFact]');if(ff&&!ff.value)ff.value=today();reF();toast('Factura adjuntada. Recuerda Guardar.')}catch(e){toast('No se pudo subir: '+(e.message||e))}};
+  const fd=$('[data-uffdel]');if(fd)fd.onclick=()=>{cliEd.r.uni.factura=null;reF()}}
+function uniPrintHtml(r){const u=r.uni,s0=uniDocSum(u);
+  return `<h2>Gestión documentaria · Universidades (${s0.ok} de ${s0.tot} documentos recibidos)</h2><table class="rq"><tr><th>Documento</th><th>Estado</th><th>Fecha</th><th>Archivo</th><th>Observación</th></tr>${(u.docs||[]).map(d=>`<tr><td>${esc(d.tipo||'Otro')}</td><td>${esc(d.estado)}</td><td>${fdate(d.fecha)}</td><td>${d.archivo?esc(d.archivo.name||'adjunto'):'—'}</td><td>${esc(d.obs||'')}</td></tr>`).join('')}</table>
+   <table class="c4"><tr><th>Fecha de pedido</th><td>${fdate(u.fPedido)}</td><th>Envío de mail</th><td>${fdate(u.fMail)}</td></tr><tr><th>Fecha de facturación</th><td>${fdate(u.fFact)}${u.nFact?' · Factura '+esc(u.nFact):''}</td><th>Factura adjunta</th><td>${u.factura?esc(u.factura.name||'Sí'):'No'}</td></tr><tr><th>Respuesta del pedido</th><td>${fdate(u.fResp)}</td><th>Registro en ASANA</th><td>${fdate(u.fAsana)}</td></tr></table>`}
+function viewUni(){const all=S.clientes.filter(r=>inFilter('clientes',r)&&r.uni);const nq=norm(uniF.q);
+  const st=r=>{const s0=uniDocSum(r.uni);return s0.tot&&s0.ok===s0.tot?'Documentos completos':'Documentos pendientes'};
+  const list=all.filter(r=>(!nq||norm([r.codigo,r.cliente,r.trabajo,r.proforma,r.uni.nFact].join(' ')).includes(nq))&&(!uniF.est||st(r)===uniF.est)).sort((a,b)=>String(b.codigo||'').localeCompare(String(a.codigo||''),'es',{numeric:true}));
+  const comp=all.filter(r=>st(r)==='Documentos completos').length,fact=all.filter(r=>r.uni.fFact).length,asana=all.filter(r=>r.uni.fAsana).length;
+  const codes=S.clientes.filter(r=>inFilter('clientes',r)&&r.codigo&&!r.uni).map(r=>`<option value="${esc(r.codigo)}">${esc([r.cliente,r.trabajo].filter(Boolean).join(' · '))}</option>`).join('');
+  const k=(l,v,sb)=>`<div class="kpi"><span class="l">${l}</span><span class="v">${v}</span><span class="s">${sb}</span></div>`;
+  return `<div class="bar"><div class="left"><h2>Gestión Universidades</h2>${unitFilterSel()}</div><div class="right"></div></div>
+  <p class="note">Gestión documentaria de los pedidos de universidades e instituciones. Cada registro parte de un pedido de Ventas EIU (código CP-…): conserva sus datos y agrega los requisitos de la institución, las fechas de pedido, envío de mail, facturación (con la factura adjunta), respuesta y registro en ASANA.</p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;justify-content:flex-start;flex-direction:row;background:var(--sheet,#fff);border:1px solid var(--rule);border-radius:12px;padding:14px 16px;margin:10px 0"><label style="display:flex;flex-direction:column;gap:4px;width:min(360px,100%);text-align:left;font-weight:600">Código de pedido (Ventas EIU)<input id="uniCod" list="uniCodL" placeholder="Ej. CP-JV-2026-0205" autocomplete="off"><datalist id="uniCodL">${codes}</datalist></label><button class="btn primary" id="uniAbrir">Registrar gestión del pedido</button><button class="btn" id="uniNuevo" title="Crea un pedido nuevo en Ventas EIU con la sección de gestión documentaria">+ Pedido nuevo de universidad</button><span class="note" id="uniCodMsg" style="flex-basis:100%;text-align:left"></span></div>
+  <div class="kpis">${k('Registros',all.length,'pedidos con gestión documentaria')}${k('Documentos completos',comp,`${all.length-comp} con documentos pendientes`)}${k('Facturados',fact,`${all.filter(r=>r.uni.factura).length} con factura adjunta`)}${k('Registrados en ASANA',asana,`${all.length-asana} por registrar`)}</div>
+  <div class="toolbar" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><input id="uniQ" placeholder="Buscar código, universidad, trabajo, factura…" value="${esc(uniF.q)}" style="flex:1;min-width:220px"><select id="uniEst"><option value="">Todos</option>${['Documentos pendientes','Documentos completos'].map(o=>`<option ${o===uniF.est?'selected':''}>${o}</option>`).join('')}</select></div>
+  ${list.length?`<div class="panel" style="overflow-x:auto;padding:0"><table><thead><tr><th>Código / proforma</th><th>Universidad / cliente</th><th>Trabajo</th><th>Documentos</th><th>Pedido</th><th>Envío mail</th><th>Facturación</th><th>Respuesta</th><th>ASANA</th><th>Estado</th><th></th></tr></thead><tbody>
+   ${list.map(r=>{const u=r.uni,s0=uniDocSum(u);return `<tr><td><b>${esc(r.codigo||'Sin código')}</b><div class="note">${esc([r.proforma?'Prof. '+r.proforma:'',r.job?'JOB '+r.job:''].filter(Boolean).join(' · '))}</div></td><td>${esc(r.cliente||'—')}<div class="note">${esc(r.departamento||'')}</div></td><td>${esc(r.trabajo||'')}</td>
+    <td><span class="pill ${s0.tot&&s0.ok===s0.tot?'ok':'warn'}">${s0.ok} de ${s0.tot}</span>${(u.docs||[]).filter(d=>d.estado==='Pendiente').length?`<div class="note" title="${esc(u.docs.filter(d=>d.estado==='Pendiente').map(d=>d.tipo||'Otro').join(', '))}">Faltan ${u.docs.filter(d=>d.estado==='Pendiente').length}: ${esc(u.docs.filter(d=>d.estado==='Pendiente').map(d=>(d.tipo||'Otro').split(/[ ·]/)[0]+((d.tipo||'').includes('RNP')?' RNP':'')).join(', '))}</div>`:''}</td>
+    <td>${fdate(u.fPedido)||'—'}</td><td>${fdate(u.fMail)||'—'}</td><td>${fdate(u.fFact)||'—'}${u.nFact?`<div class="note">${esc(u.nFact)}</div>`:''}${u.factura?`<div><a href="#" data-evopen="${esc(u.factura.path)}">📎 Factura</a></div>`:''}</td><td>${fdate(u.fResp)||'—'}</td><td>${fdate(u.fAsana)||'—'}</td><td>${pillFor(r.estado||'Registrado')}</td>
+    <td style="white-space:nowrap"><button class="btn small" data-uniopen="${r.id}">${canEditCli(r)?'Abrir / editar':'Ver'}</button> <button class="btn small" data-uniprint="${r.id}" title="Imprimir ficha completa">🖨</button></td></tr>`}).join('')}</tbody></table></div>`
+   :`<div class="panel empty"><strong>${all.length?'Ningún registro coincide con la búsqueda':'Aún no hay registros de gestión de universidades'}</strong>${all.length?'':'Escribe o elige arriba el código de un pedido de Ventas EIU y pulsa «Registrar gestión del pedido».'}</div>`}`}
+function bindUni(){const q=$('#uniQ');if(q)q.oninput=()=>{uniF.q=q.value;const p=q.selectionStart;render();const n2=$('#uniQ');n2.focus();try{n2.setSelectionRange(p,p)}catch(_){}};
+  const es=$('#uniEst');if(es)es.onchange=()=>{uniF.est=es.value;render()};
+  document.querySelectorAll('[data-uniopen]').forEach(b=>b.onclick=()=>openCli(b.dataset.uniopen,{uni:1}));
+  document.querySelectorAll('[data-uniprint]').forEach(b=>b.onclick=()=>printCli(b.dataset.uniprint));
+  document.querySelectorAll('#view [data-evopen]').forEach(a=>a.onclick=e=>{e.preventDefault();openEvidence(a.dataset.evopen)});
+  const go=()=>{const c=($('#uniCod').value||'').trim().toUpperCase(),m=$('#uniCodMsg');if(!c){m.textContent='Escribe o elige el código del pedido.';return}
+    const r=S.clientes.find(x=>inFilter('clientes',x)&&String(x.codigo||'').toUpperCase()===c);if(!r){m.innerHTML=`<span style="color:var(--bad)">No se encontró el pedido ${esc(c)} en Ventas EIU (o no está en tu área). Revisa el código o usa «+ Pedido nuevo de universidad».</span>`;return}
+    m.textContent='';openCli(r.id,{uni:1})};
+  const ab=$('#uniAbrir');if(ab)ab.onclick=go;const ci=$('#uniCod');if(ci)ci.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}};
+  const nv=$('#uniNuevo');if(nv)nv.onclick=()=>openCli(null,{uni:1})}
 function cliQxHtml(r,ro){const ex=(Array.isArray(r.cantidades)?r.cantidades.slice(1):[]).filter(v=>v!==''&&v!=null);const nS=Math.min(7,Math.max(3,ex.length+(ro?0:1)));
   return `<div style="grid-column:span 2"><span style="display:block;font:500 .82rem var(--body);color:var(--ink-2);margin-bottom:4px">Otras cantidades a cotizar <span class="note">(pasan a la cotización como Cantidad 2, 3…)</span></span><div id="cliQx" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">${Array.from({length:nS},(_,i)=>`<input data-cqx type="number" step="any" min="0" placeholder="Cant. ${i+2}" aria-label="Cantidad ${i+2}" value="${esc(ex[i]??'')}" style="width:96px" ${ro}>`).join('')}${ro||nS>=7?'':'<button type="button" class="btn small" id="cliQxAdd" title="Agregar otra cantidad (hasta 8 en total)">+</button>'}</div></div>`}
 function cliQsTxt(r){const a=(Array.isArray(r.cantidades)&&r.cantidades.length?r.cantidades:[r.cantidad]).filter(v=>v!==''&&v!=null&&+v);return a.map(v=>n(v).toLocaleString('es-PE')).join(' · ')}
 function readCliForm(){const fd=new FormData($('#cliFrm'));const o={...cliEd.r};
   ['proforma','unidad','asesor','canal','fechaIngreso','horaIngreso','fechaProforma','horaProforma','cliente','departamento','ruc','responsable','telefono','email','trabajo','cantidad','formato','producto','linea','tapa','hojas','paginas','encuadernacion','encarte','otros','tipoDoc','diseno','correccion','preprensa','servicio','job','fechaInicio','fechaEntrega','entregaConf','entregaReal','precio','precioIgv','precioFecha','precioAprobo','pedidoInterno','pedidoAprobado','pedidoFecha'].forEach(k=>{const v=fd.get(k);if(v!==null)o[k]=String(v).trim()});
   ['cliente','departamento','producto'].forEach(k=>{if(o[k]==='__otro')o[k]=String(fd.get(k+'Otro')||'').trim()});
-  ['cantidad','precio','paginas'].forEach(k=>{o[k]=o[k]===''||o[k]==null?'':+o[k]});{const qx=$('#cliQx');if(qx){const ex=[...qx.querySelectorAll('[data-cqx]')].map(e=>e.value.trim()).filter(v=>v!==''&&+v>0).map(Number);if(ex.length)o.cantidades=[o.cantidad,...ex];else delete o.cantidades}else if(Array.isArray(o.cantidades))o.cantidades[0]=o.cantidad}['vbAsesor','vbCliente','vbCostos'].forEach(k=>o[k]=!!fd.get(k));return o}
+  ['cantidad','precio','paginas'].forEach(k=>{o[k]=o[k]===''||o[k]==null?'':+o[k]});{const qx=$('#cliQx');if(qx){const ex=[...qx.querySelectorAll('[data-cqx]')].map(e=>e.value.trim()).filter(v=>v!==''&&+v>0).map(Number);if(ex.length)o.cantidades=[o.cantidad,...ex];else delete o.cantidades}else if(Array.isArray(o.cantidades))o.cantidades[0]=o.cantidad}['vbAsesor','vbCliente','vbCostos'].forEach(k=>o[k]=!!fd.get(k));if(o.uni){o.uni={...cliEd.r.uni};['fPedido','fMail','fFact','nFact','fResp','fAsana'].forEach(k=>{const v=fd.get('uni_'+k);if(v!==null)o.uni[k]=String(v).trim()});document.querySelectorAll('[data-ud$=":obs"]').forEach(el=>{const i=+el.dataset.ud.split(':')[0];if(o.uni.docs[i])o.uni.docs[i].obs=el.value})}return o}
 function pagSq(fmt){const m=String(fmt||'').replace(/,/g,'.').match(/(\d+(?:\.\d+)?)\s*[x×X*]\s*(\d+(?:\.\d+)?)/);return !!m&&+m[1]>0&&Math.abs(+m[1]-+m[2])<0.005}
 function pagBad(v,fmt){v=+v;if(!v)return false;return pagSq(fmt)?v%12!==0:v%8!==0}
 function pagMsg(v,fmt){v=+v;const sq=pagSq(fmt);if(!v)return sq?'<span class="note">Formato cuadrado: las páginas deben ser múltiplo de 12.</span>':'';
@@ -1272,7 +1337,7 @@ function bindCliDlg(){
   const rr=()=>{$('#cliReqs').innerHTML=cliReqRows('reqs');$('#cliCambs').innerHTML=cliReqRows('cambios');bindReq()};
   const bindReq=()=>{document.querySelectorAll('[data-rq]').forEach(el=>el.onchange=()=>{const [key,i,k]=el.dataset.rq.split(':');cliEd.r[key][+i][k]=el.value;if(k!=='detalle')rr()});
     document.querySelectorAll('[data-rqdel]').forEach(b=>b.onclick=()=>{const [key,i]=b.dataset.rqdel.split(':');cliEd.r[key].splice(+i,1);rr()})};
-  bindReq();
+  bindReq();bindUniForm();
   const ad=$('#cliReqAdd');if(ad)ad.onclick=()=>{cliEd.r.reqs.push({tipo:'Otro',detalle:'',solicitado:today(),limite:'',entregado:''});rr()};
   const nextEt=()=>{const L=cliEd.r.procesos,last=L.length?CLI_EST.indexOf(L[L.length-1].etapa):-1;const s=$('#cliProcEt');if(s)s.value=CLI_EST[Math.min(last+1,CLI_EST.indexOf('Entregado'))]||CLI_EST[0]};
   const rp=()=>{$('#cliProc').innerHTML=cliProcRows();$('#cliEstAct').innerHTML=pillFor(cliEstado(cliEd.r.procesos));bindProc();nextEt()};
@@ -1344,7 +1409,7 @@ function printCli(id,mode){
    <h2>Trabajo</h2><table class="c4">${row2('Trabajo',r.trabajo,(r.cantidades||[]).filter(v=>v!==''&&v!=null).length>1?'Cantidades':'Cantidad',cliQsTxt(r))}${row2('Tipo de producto',r.producto,'Clasificación',r.linea||'')}${row2('Formato',r.formato,'Tapa',r.tapa)}${row2('Hojas / interiores',r.hojas,'N.º de páginas',r.paginas?n(r.paginas).toLocaleString('es-PE'):'')}${row2('Encuadernación',r.encuadernacion,'Encarte',r.encarte)}<tr><th>Otros</th><td colspan="3">${esc(r.otros||'')}</td></tr></table>
    ${r.producto?`<div class="prev">${prodSvg(r)}</div>`:''}
    <h2>Preprensa</h2><table class="c4"><tr><th>Diseño</th><td>${ck(r.diseno,'Nuevo')} &nbsp; ${ck(r.diseno,'Modificar')}</td><th>Corrección</th><td>${ck(r.correccion,'Sí')} &nbsp; ${ck(r.correccion,'No')}</td></tr><tr><th>Preprensa</th><td>${ck(r.preprensa,'Sí')} &nbsp; ${ck(r.preprensa,'No')}</td><th>Servicio de</th><td>${ck(r.servicio,'Impresión')} &nbsp; ${ck(r.servicio,'Reimpresión')}</td></tr></table>
-   ${mode==='ini'?'':`
+   ${mode==='ini'?'':`${r.uni?uniPrintHtml(r):''}
    <h2>Entrega de requerimientos del cliente (${s.ent} de ${s.tot} entregados)</h2><table class="rq"><tr><th>Requerimiento</th><th>Solicitado</th><th>Fecha límite</th><th>Entregado</th><th>Días</th><th>Estado</th></tr>${(r.reqs||[]).map(x=>{const i=reqInfo(x);return `<tr><td>${esc(x.tipo)}${x.detalle?' — '+esc(x.detalle):''}</td><td>${fdate(x.solicitado)}</td><td>${fdate(x.limite)}</td><td>${fdate(x.entregado)}</td><td>${i.dias??'—'}</td><td>${esc(i.st)}</td></tr>`}).join('')||'<tr><td colspan="6">Sin requerimientos</td></tr>'}</table>
    <h2>Trabajo y entrega</h2><table class="c4"><tr><th>JOB N.º</th><td>${esc(r.job||'')}</td><th>Fecha de inicio</th><td>${fdate(r.fechaInicio)}</td></tr><tr><th>N.º proforma</th><td>${esc(r.proforma||'')}</td><th>Entrega al cliente</th><td>${fdate(cliFechaVig(r))}${(r.reprog||[]).length?` <span style="color:#666">(original ${fdate(r.fechaEntrega)})</span>`:''}</td></tr><tr><th>Estado actual</th><td>${esc(r.estado||'Registrado')}</td><th>Entrega del material</th><td>${esc(r.entregaConf||'Pendiente')}${r.entregaConf==='Entregado'&&r.entregaReal?' — el '+fdate(r.entregaReal):''}</td></tr></table>
    ${(r.reprog||[]).length?`<table class="rq"><tr><th>N.º</th><th>Nueva fecha de entrega</th><th>Motivo</th><th>Detalle</th><th>Registrado el</th></tr>${r.reprog.map((x,i)=>`<tr><td>${i+1}</td><td>${fdate(x.fecha)}</td><td>${esc(x.motivo||'')}</td><td>${esc(x.detalle||'')}</td><td>${fdate(x.registrado)}</td></tr>`).join('')}</table>`:''}
@@ -4464,6 +4529,7 @@ function bindView(){
   if(tab==='ventas')bindVentas();
   if(tab==='req')bindReqs();
   if(tab==='clientes')bindClientes();
+  if(tab==='uni')bindUni();
   if(tab==='prod')bindProdMod();
   if(tab==='cot')bindCot();
   if(tab==='gv')bindGV();
