@@ -1005,6 +1005,14 @@ function cliUsrAse(){const uni=new Set(S.clientes.map(r=>r.unidad).filter(Boolea
   const jv=U.JV?desc('JV'):[];/* toda la Jefatura de Ventas aparece siempre */
   const ok=x=>x&&(jv.includes(x)||(uni.has(x)&&vis.includes(x)));
   return [...(typeof USR!=='undefined'?USR:[]).filter(u=>u.activo!==false&&ok(u.unidad)).map(u=>({creadoPor:u.id})),...(RAW.personal||[]).filter(p=>p.estado!=='Cesado'&&ok(p.unidad)).map(p=>({asesor:p.id}))]}
+/* Opciones del campo «Asesor comercial»: primero toda la Jefatura de Ventas (personal y usuarios), luego el resto del personal */
+function cliAseFormOpts(r){const jv=U.JV?desc('JV'):[],act=(RAW.personal||[]).filter(p=>p.estado!=='Cesado'),lb=p=>p.nombre+(p.cargo?' — '+p.cargo:'');
+  const A=act.filter(p=>jv.includes(p.unidad)).map(p=>[p.id,lb(p)]),names=new Set(act.map(p=>norm(p.nombre)));
+  (typeof USR!=='undefined'?USR:[]).filter(u=>u.activo!==false&&jv.includes(u.unidad)).forEach(u=>{const p=u.persona&&act.find(x=>x.id===u.persona);if(p){if(!A.some(a=>a[0]===p.id))A.push([p.id,lb(p)]);return}const nm=u.nombre||u.usuario;if(nm&&!names.has(norm(nm))){A.push(['txt:'+nm,nm+' — usuario']);names.add(norm(nm))}});
+  const B=act.filter(p=>!A.some(a=>a[0]===p.id)).map(p=>[p.id,lb(p)]);
+  const cur=r.asesor?r.asesor:(r.asesorTxt?'txt:'+r.asesorTxt:'');if(cur.startsWith('txt:')&&!A.some(a=>a[0]===cur))A.push([cur,r.asesorTxt]);
+  const o=L=>L.sort((a,b)=>a[1].localeCompare(b[1],'es')).map(([v,l])=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(l)}</option>`).join('');
+  return `<option value="">—</option>${A.length?`<optgroup label="Jefatura de Ventas">${o(A)}</optgroup>`:''}${B.length?`<optgroup label="Otras unidades">${o(B)}</optgroup>`:''}`}
 function cliAsesorOpts(all){const m=new Map();all.forEach(r=>cliAsesorKeys(r).forEach(k=>{if(!m.has(k))m.set(k,cliKeyLabel(k))}));
   return [...m].sort((a,b)=>a[0]==='none'?1:b[0]==='none'?-1:a[1].localeCompare(b[1]))}
 function scopeClientes(ac){
@@ -1214,7 +1222,7 @@ function openCli(id,opt){opt=opt||{};
    ${sec('Proforma')}
    <label style="grid-column:span 2">Tipo${cliRadio('tipoDoc',CLI_TIPOS,r.tipoDoc,ro)}</label>
    <label>Unidad *<select name="unidad" ${ro}><option value="">—</option>${myUnitOpts().map(([v,l])=>`<option value="${v}" ${v===r.unidad?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
-   <label>Asesor comercial<select name="asesor" ${ro}><option value="">—</option>${RAW.personal.filter(p=>p.estado!=='Cesado').map(p=>[p.id,p.nombre+(p.cargo?' — '+p.cargo:'')]).sort((a,b)=>a[1].localeCompare(b[1])).map(([v,l])=>`<option value="${v}" ${v===r.asesor?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
+   <label>Asesor comercial<select name="asesor" ${ro}>${cliAseFormOpts(r)}</select></label>
    ${F('fechaIngreso','Fecha de ingreso','date')}${F('horaIngreso','Hora de ingreso','time')}${F('fechaProforma','Fecha recepción de proforma','date')}${F('horaProforma','Hora de recepción','time')}
    <label style="grid-column:span 2">Canal de venta<select name="canal" ${ro}><option value="">— Elegir —</option>${[...new Set([...CLI_CANALES,r.canal].filter(Boolean))].map(x=>`<option ${x===r.canal?'selected':''}>${esc(x)}</option>`).join('')}</select></label>
    ${sec('Ventas · datos del cliente')}
@@ -1323,6 +1331,7 @@ function cliQsTxt(r){const a=(Array.isArray(r.cantidades)&&r.cantidades.length?r
 function readCliForm(){const fd=new FormData($('#cliFrm'));const o={...cliEd.r};
   ['proforma','unidad','asesor','canal','fechaIngreso','horaIngreso','fechaProforma','horaProforma','cliente','departamento','ruc','responsable','telefono','email','trabajo','cantidad','formato','producto','linea','tapa','hojas','paginas','encuadernacion','encarte','otros','tipoDoc','diseno','correccion','preprensa','servicio','job','fechaInicio','fechaEntrega','entregaConf','entregaReal','precio','precioIgv','precioFecha','precioAprobo','pedidoInterno','pedidoAprobado','pedidoFecha'].forEach(k=>{const v=fd.get(k);if(v!==null)o[k]=String(v).trim()});
   ['cliente','departamento','producto'].forEach(k=>{if(o[k]==='__otro')o[k]=String(fd.get(k+'Otro')||'').trim()});
+  if(String(o.asesor||'').startsWith('txt:')){o.asesorTxt=o.asesor.slice(4);o.asesor=''}else delete o.asesorTxt;
   ['cantidad','precio','paginas'].forEach(k=>{o[k]=o[k]===''||o[k]==null?'':+o[k]});{const qx=$('#cliQx');if(qx){const ex=[...qx.querySelectorAll('[data-cqx]')].map(e=>e.value.trim()).filter(v=>v!==''&&+v>0).map(Number);if(ex.length)o.cantidades=[o.cantidad,...ex];else delete o.cantidades}else if(Array.isArray(o.cantidades))o.cantidades[0]=o.cantidad}['vbAsesor','vbCliente','vbCostos'].forEach(k=>o[k]=!!fd.get(k));if(o.uni){o.uni={...cliEd.r.uni};['fPedido','fMail','fFact','nFact','fResp','fAsana'].forEach(k=>{const v=fd.get('uni_'+k);if(v!==null)o.uni[k]=String(v).trim()});document.querySelectorAll('[data-ud$=":obs"]').forEach(el=>{const i=+el.dataset.ud.split(':')[0];if(o.uni.docs[i])o.uni.docs[i].obs=el.value})}return o}
 function pagSq(fmt){const m=String(fmt||'').replace(/,/g,'.').match(/(\d+(?:\.\d+)?)\s*[x×X*]\s*(\d+(?:\.\d+)?)/);return !!m&&+m[1]>0&&Math.abs(+m[1]-+m[2])<0.005}
 function pagBad(v,fmt){v=+v;if(!v)return false;return pagSq(fmt)?v%12!==0:v%8!==0}
